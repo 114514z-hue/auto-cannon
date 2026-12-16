@@ -1,0 +1,9 @@
+{
+  "block.phalanx.fire": {
+    "category": "neutral",
+    "subtitle": "subtitles.phalanx.fire",
+    "sounds": [
+      { "name": "phalanx:block/fire", "stream": false }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "block.phalanx.phalanx": "Phalanx CIWS",
+  "itemGroup.phalanx": "Phalanx CIWS",
+  "subtitles.phalanx.fire": "Phalanx gunfire",
+  "tooltip.phalanx.phalanx": "Automatic close-in weapon system. Engage radius, damage and target namespaces are configurable.",
+  "tooltip.phalanx.ammo": "Infinite feed, 1200 rpm, explosive warheads.",
+  "phalanx.killfeed.header": "Phalanx ▸ ",
+  "phalanx.killfeed.entry": "%s x%s",
+  "phalanx.killfeed.total": "  (total %s)"
+}
