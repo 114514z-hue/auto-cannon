@@ -1,10 +1,10 @@
 {
-  "block.phalanx.phalanx": "密集阵近防炮",
-  "itemGroup.phalanx": "密集阵近防炮",
-  "subtitles.phalanx.fire": "近防炮开火",
-  "tooltip.phalanx.phalanx": "全自动近程防御武器系统。交战半径、伤害与目标命名空间均可配置。",
+  "block.phalanx.phalanx": "自动炮",
+  "itemGroup.phalanx": "自动炮",
+  "subtitles.phalanx.fire": "自动炮开火",
+  "tooltip.phalanx.phalanx": "全自动防御炮塔。交战半径、伤害与目标规则均可配置。",
   "tooltip.phalanx.ammo": "无限供弹，1200 发/分，高爆弹头。",
-  "phalanx.killfeed.header": "密集阵 ▸ ",
+  "phalanx.killfeed.header": "自动炮 ▸ ",
   "phalanx.killfeed.entry": "%s ×%s",
   "phalanx.killfeed.total": "  （共 %s 只）"
 }

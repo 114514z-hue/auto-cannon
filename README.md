@@ -1,17 +1,18 @@
-# Phalanx CIWS
+# Auto Cannon
 
 **A fully automatic close-in weapon system turret mod for Minecraft 1.20.1 Forge.**
 
 ![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-3C8527?style=flat-square)
 ![Forge 47.4+](https://img.shields.io/badge/Forge-47.4%2B-E04E14?style=flat-square)
-![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-2563EB?style=flat-square)
+![Version 1.3.1](https://img.shields.io/badge/version-1.3.1-2563EB?style=flat-square)
 ![License CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-6B7280?style=flat-square)
 
-![Phalanx CIWS preview](docs/preview.png)
+![Auto Cannon preview](docs/preview.png)
 
-Phalanx CIWS adds a block-shaped automated defense turret modeled after the US Navy's Mk 15 Phalanx. Once placed, the turret automatically acquires targets, slews its mount, and fires without player input, ammo items, or redstone signal unless configured otherwise. It is designed as a configurable base-defense weapon for modded survival and horror modpacks.
+Auto Cannon adds a block-shaped automated defense turret inspired by modern naval close-in weapon systems. Once placed, the turret automatically acquires targets, slews its mount, and fires without player input, ammo items, or redstone signal unless configured otherwise. It is designed as a configurable base-defense weapon for modded survival and horror modpacks.
 
-- **Mod ID:** `phalanx`
+- **Display Name:** Auto Cannon
+- **Mod ID:** `phalanx` (kept for compatibility with existing saves and configs)
 - **Block ID:** `phalanx:phalanx`
 - **Author:** Lorenzo Oliver Ellis
 - **License:** [CC BY-NC-SA 4.0](LICENSE)
@@ -44,10 +45,10 @@ The mod is compiled for Minecraft 1.20.1 Forge and declares a Minecraft dependen
 ## Installation
 
 1. Install Minecraft 1.20.1 with Forge 47.4.x or newer.
-2. Download `phalanx-1.3.0.jar` from the [Releases](../../releases) page.
+2. Download `auto-cannon-1.3.1.jar` from the [Releases](../../releases) page.
 3. Place the JAR in your instance's `mods/` folder.
 4. Launch the game. On first start, the mod creates `config/phalanx-common.toml`.
-5. Find the **Phalanx CIWS** creative tab or craft the block in survival.
+5. Find the **Auto Cannon** creative tab or craft the block in survival.
 
 ## Crafting
 
@@ -177,15 +178,15 @@ Configuration is stored in `config/phalanx-common.toml`. The file is generated o
 Build requirements: JDK 17 and an internet connection for the first ForgeGradle dependency download.
 
 ```bash
-git clone https://github.com/114514z-hue/phalanx-ciws.git
-cd phalanx-ciws
+git clone https://github.com/114514z-hue/auto-cannon.git
+cd auto-cannon
 ./gradlew build
 ```
 
 On Windows, use `gradlew.bat build`. The first build downloads ForgeGradle, Minecraft 1.20.1, and mappings (several hundred megabytes). The finished mod JAR is written to:
 
 ```text
-build/libs/phalanx-1.3.0.jar
+build/libs/auto-cannon-1.3.1.jar
 ```
 
 ## Project Structure
@@ -195,11 +196,11 @@ dev.lorenzoellis.phalanx
 ├── PhalanxMod                  Mod entry point; registers blocks, items, block entities, sounds, creative tab, and config
 ├── config/PhalanxConfig        ForgeConfigSpec definition and all tunable values
 ├── registry/
-│   ├── ModBlocks               Registers the Phalanx block and its properties
+│   ├── ModBlocks               Registers the Auto Cannon block and its properties
 │   ├── ModItems                Registers the block item
-│   ├── ModBlockEntities        Registers the Phalanx block entity type
+│   ├── ModBlockEntities        Registers the Auto Cannon block entity type
 │   ├── ModSounds               Registers the custom gunfire sound event
-│   └── ModCreativeTabs         Adds the Phalanx CIWS creative tab
+│   └── ModCreativeTabs         Adds the Auto Cannon creative tab
 ├── block/
 │   ├── PhalanxBlock            Block shape, collision, render shape, and server/client ticker binding
 │   └── PhalanxBlockEntity      Target lock, servo aiming, firing loop, kill feed, NBT and network sync

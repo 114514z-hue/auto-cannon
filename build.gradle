@@ -4,9 +4,9 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.3.0'
+version = '1.3.1'
 group = 'dev.lorenzoellis.phalanx'
-base.archivesName = 'phalanx'
+base.archivesName = 'auto-cannon'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
@@ -30,10 +30,10 @@ tasks.withType(JavaCompile).configureEach {
 jar {
     manifest {
         attributes([
-                'Specification-Title'     : 'phalanx',
+                'Specification-Title'     : 'auto-cannon',
                 'Specification-Vendor'    : 'Lorenzo Oliver Ellis',
                 'Specification-Version'   : '1',
-                'Implementation-Title'    : 'phalanx',
+                'Implementation-Title'    : 'auto-cannon',
                 'Implementation-Version'  : project.version,
                 'Implementation-Vendor'   : 'Lorenzo Oliver Ellis'
         ])

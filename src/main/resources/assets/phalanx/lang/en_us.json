@@ -1,10 +1,10 @@
 {
-  "block.phalanx.phalanx": "Phalanx CIWS",
-  "itemGroup.phalanx": "Phalanx CIWS",
-  "subtitles.phalanx.fire": "Phalanx gunfire",
-  "tooltip.phalanx.phalanx": "Automatic close-in weapon system. Engage radius, damage and target namespaces are configurable.",
+  "block.phalanx.phalanx": "Auto Cannon",
+  "itemGroup.phalanx": "Auto Cannon",
+  "subtitles.phalanx.fire": "Auto Cannon gunfire",
+  "tooltip.phalanx.phalanx": "Fully automatic defense turret. Engage radius, damage and target rules are configurable.",
   "tooltip.phalanx.ammo": "Infinite feed, 1200 rpm, explosive warheads.",
-  "phalanx.killfeed.header": "Phalanx ▸ ",
+  "phalanx.killfeed.header": "Auto Cannon ▸ ",
   "phalanx.killfeed.entry": "%s x%s",
   "phalanx.killfeed.total": "  (total %s)"
 }

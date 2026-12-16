@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 public final class PhalanxMod {
 
     public static final String MODID = "phalanx";
-    public static final Logger LOGGER = LoggerFactory.getLogger("Phalanx");
+    public static final Logger LOGGER = LoggerFactory.getLogger("Auto Cannon");
 
     public PhalanxMod() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();

@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Explosive 30 mm warhead: direct damage plus a small shaped charge around the impact point. */
+/** Explosive 20 mm warhead: direct damage plus a small shaped charge around the impact point. */
 public final class Warhead {
 
     public static List<LivingEntity> impact(ServerLevel level, Vec3 at, LivingEntity primary) {
