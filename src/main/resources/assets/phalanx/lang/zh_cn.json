@@ -1,7 +1,7 @@
 {
   "block.phalanx.phalanx": "自动炮",
   "itemGroup.phalanx": "自动炮",
-  "subtitles.phalanx.fire": "自动炮开火",
+  "subtitles.phalanx.fire": "ci ws开火",
   "tooltip.phalanx.phalanx": "全自动防御炮塔。交战半径、伤害与目标规则均可配置。",
   "tooltip.phalanx.ammo": "无限供弹，1200 发/分，高爆弹头。",
   "phalanx.killfeed.header": "自动炮 ▸ ",

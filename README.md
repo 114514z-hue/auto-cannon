@@ -1,229 +1,53 @@
-# Auto Cannon
+# Auto Cannon 1.4.0 · Minecraft 1.20.1 Forge
 
-**A fully automatic close-in weapon system turret mod for Minecraft 1.20.1 Forge.**
+原模组 Auto Cannon（Phalanx）由 Lorenzo Oliver Ellis 制作，原版本 1.3.2，原许可 CC BY-NC-SA 4.0。本版重做了外观、客户端特效和开火时序。源码由已安装 JAR 用 Forge 1.20.1 官方映射恢复，因此个别未修改文件具有反编译后的变量命名。保留原注册名 `phalanx`，现有存档中的炮塔可以继续读取。
 
-![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-3C8527?style=flat-square)
-![Forge 47.4+](https://img.shields.io/badge/Forge-47.4%2B-E04E14?style=flat-square)
-![Version 1.3.1](https://img.shields.io/badge/version-1.3.1-2563EB?style=flat-square)
-![License CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-6B7280?style=flat-square)
+> Jajaja, I greatly improved this model and its sounds, and surprisingly the performance requirements aren't even that high. Unfortunately, there are a few issues with shaders.
 
-![Auto Cannon preview](docs/preview.png)
+## 安装
 
-Auto Cannon adds a block-shaped automated defense turret inspired by modern naval close-in weapon systems. Once placed, the turret automatically acquires targets, slews its mount, and fires without player input, ammo items, or redstone signal unless configured otherwise. It is designed as a configurable base-defense weapon for modded survival and horror modpacks.
+退出游戏，将旧版 Auto Cannon 移出 mods 文件夹，再放入 auto-cannon-1.4.0.jar。多人游戏的服务端和客户端同步更新。无需 SBW 或其他前置模组。沿用 phalanx-common.toml。模型会伸出方块边缘，安装时请在四周和上方留出旋转空间。
 
-- **Display Name:** Auto Cannon
-- **Mod ID:** `phalanx` (kept for compatibility with existing saves and configs)
-- **Block ID:** `phalanx:phalanx`
-- **Author:** Lorenzo Oliver Ellis
-- **License:** [CC BY-NC-SA 4.0](LICENSE)
+## 改动
 
-## Features
+- 依据[美军奥凯恩号上的 Mk 15 Block 1B 实拍](https://commons.wikimedia.org/wiki/File:Phalanx_CIWS_Mk.15_Block_1B_mounted_on_ahead_of_USS_O%27Kane%28DDG-77%29_left_front_view_at_U.S._Fleet_Activities_Yokosuka_April_30%2C_2018.jpg)与海军录像重新设计白色雷达罩、六管炮组、镂空支架、侧置光电头和下部弹鼓。雷达罩和炮架作为整体俯仰，在两侧支座之间转动。几何与贴图由本项目代码生成，不含其他游戏或模组的模型。
+- 炮塔对准目标中心后，两轴停稳 3 个游戏刻才允许开火。小角度跟踪时炮架保持不动，超出容差或切换目标后重新对准。快速移动目标可能导致更多短暂停火。保留原伤害、射速配置和射线判定起点，长炮管只改变可见炮口。命中点在可见炮口后方时省略反向曳光。
+- 曳光具有亮芯、外晕和渐隐尾迹。命中亮光、火星与烟尘按视觉飞行时间延时，伤害仍即时计算。特效分两批提交，远处简化几何，火星只在近处生成，不添加弹丸实体。
+- 提升开火低频、撕裂声和机械层的增益，伺服与锁定仍可听见。只保留“ci ws开火”这一条声音字幕。主音量沿用旧设置。
+- 模型和粒子材质由 tools/Atlas.java 离线生成，成品已经打包。重新生成可在项目根目录运行 `java tools/Atlas.java src/main/resources/assets/phalanx/textures/entity`。
 
-- **Automatic engagement** inside a 128-block spherical envelope, tunable from 16 to 512 blocks.
-- **1200 RPM cyclic fire rate** by default: one round per tick with infinite feed, no spin-up, no overheat, and no reload pause.
-- **Hitscan ballistics** that stop at solid blocks, so the turret cannot shoot through walls or terrain.
-- **Explosive warheads:** 40 direct damage plus a 2.5-block blast radius with distance falloff.
-- **Configurable target rules:** namespace lists, all-modded-entity mode, vanilla hostile mobs, blacklist entries, and invulnerability bypass.
-- **Line-of-sight checks:** hidden or burrowed targets are skipped, and blocked targets are dropped instead of shot through the ground.
-- **Server-driven turret servos:** 9 degrees per tick yaw and 7 degrees per tick elevation, with range-scaled aim tolerance.
-- **Custom hand-built renderer:** animated yaw, elevation, six-barrel spin, recoil, and muzzle flash with no GeckoLib or external model library.
-- **Kill feed summaries:** grouped kill notifications sent to nearby players instead of one chat line per round.
-- **Drop-in configuration:** all behavior is tuned through `config/phalanx-common.toml` without rebuilding the mod.
+## 配置
 
-## Requirements and Compatibility
 
-| Requirement | Version / Notes |
-| --- | --- |
-| Minecraft | 1.20.1 |
-| Forge | 47.4.x or newer (built against Forge 47.4.23) |
-| Java | 17 |
-| Installation side | Client and server (server-authoritative combat plus custom client renderer) |
-| Mod loader | Forge only (not Fabric / NeoForge) |
+| 分组 | 配置 | 默认 | 范围或用途 |
+|---|---|---:|---|
+| effects | tracers_enabled | true | 曳光弹总开关 |
+| effects | tracer_bright_every | 3 | 0–10，0 全为淡弹 |
+| effects | tracer_render_distance | 96.0 | 16–256 格 |
+| effects | tracer_pool_size | 64 | 16–256 个槽 |
+| effects | muzzle_flash_scale | 1.0 | 0.25–3.0 倍 |
+| effects | muzzle_smoke | true | 炮口烟开关 |
+| effects | smoke_puffs_per_second | 5.5 | 0–20 团/秒/座 |
+| effects | shell_casings | true | 纯视觉抛壳 |
+| effects | shell_casing_every | 2 | 0–8，0 不抛壳 |
+| effects | impact_effects | true | 命中处光效 |
+| performance | model_lod_distance | 48.0 | 16–160 格 |
+| performance | visual_sync_interval | 4 | 1–20 tick，追踪时最多间隔 4 tick |
+| sound | loop_fire | true | 持续开火声，false 静音 |
+| sound | servo_sound | true | 转动时的伺服声 |
+| sound | lock_on_sound | true | 新目标短提示音 |
+| sound | max_instances | 4 | 1–16 座声音上限 |
 
-The mod is compiled for Minecraft 1.20.1 Forge and declares a Minecraft dependency range of `[1.20.1,1.21)`.
+原 `[weapon] sound_volume`（默认 0.35，0–2）调整所有炮塔声音的主音量。
 
-## Installation
 
-1. Install Minecraft 1.20.1 with Forge 47.4.x or newer.
-2. Download `auto-cannon-1.3.1.jar` from the [Releases](../../releases) page.
-3. Place the JAR in your instance's `mods/` folder.
-4. Launch the game. On first start, the mod creates `config/phalanx-common.toml`.
-5. Find the **Auto Cannon** creative tab or craft the block in survival.
+## 音频素材
 
-## Crafting
 
-The turret is crafted in a crafting table using iron blocks, a dispenser, and a redstone block:
+炮声及伺服取自真实美国海军公版影片 [US Navy CIWS System firing](https://commons.wikimedia.org/wiki/File:US_Navy_CIWS_System_firing.webm)（2012，USN）。使用同一实录的两个连续片段，经频率分离和交叉淡化制成 `rumble.ogg`、`shred.ogg`、`feed.ogg`；伺服使用影片中的非开火运动录音，制成 `servo.ogg`。均为单声道 44.1 kHz OGG Vorbis，前三段 1.930 秒，伺服 3.030 秒。录音中包含机械声，高频供弹层为频段分离，并非独立供弹通道录音。锁定使用原版《Minecraft》的短提示音。如以后升级素材，可提供独立机械/供弹录音和专用锁定提示音（OGG Vorbis，单声道、44.1 kHz，循环机械声 1–4 秒，提示音约 0.15–0.4 秒）。
 
-```text
-I D I
-I R I
-I I I
-```
+The appearance of U.S. Department of Defense (DoD) visual information does not imply or constitute DoD endorsement.
 
-- `I` = Iron Block (7 required)
-- `D` = Dispenser (1 required)
-- `R` = Redstone Block (1 required)
+## 构建
 
-The block has hardness 6.0, blast resistance 12.0, requires an iron pickaxe or better to drop, and can be recovered with a pickaxe.
-
-## How It Works
-
-### Target Acquisition
-
-Every 4 ticks, the block entity searches for living entities inside the configured engagement radius. Candidates are sorted from nearest to farthest, and up to the 10 closest candidates are checked for line of sight. The first visible valid target is cached by entity ID; on the remaining ticks, the turret simply validates that the cached entity still exists, is alive, and remains inside range.
-
-While a target is held, line of sight is rechecked every tick. If the target moves behind cover, the lock is cleared and the turret returns to its resting elevation instead of firing into terrain.
-
-### Targeting Rules
-
-A living entity is considered a valid target only when all of the following checks agree:
-
-1. The entity is alive and not a player.
-2. Its full entity ID is not matched by `extra_blacklist` (exact match, case-insensitive, or a namespace prefix ending with `:`).
-3. At least one of these conditions is true:
-   - Its namespace is listed in `target_namespaces`.
-   - `engage_all_non_vanilla` is enabled and its namespace is not `minecraft`.
-   - `engage_vanilla_hostiles` is enabled and the entity implements the vanilla `Enemy` interface.
-4. Line-of-sight checks pass when `require_line_of_sight` is enabled.
-
-Because `engage_all_non_vanilla` is enabled by default, modded passive creatures and NPCs are also targeted unless they are added to `extra_blacklist` or the option is disabled.
-
-### Aiming and Firing
-
-The turret pivot sits at the center of the block, 0.8 blocks above its base. The mount turns at up to 9 degrees per tick and elevates at up to 7 degrees per tick, clamped between -10 and 85 degrees. When no target is present, it returns to a 10-degree rest elevation.
-
-Aim tolerance scales with distance so that longer shots require tighter alignment: the allowed angular error is `atan2(0.75, distance)`, clamped between 0.8 and 2.5 degrees. When aligned, the turret accumulates fire ticks according to `fire_rate_rpm`; at the default 1200 RPM, this produces one shot per tick. Projectiles are spawned at a muzzle offset of 0.92 blocks from the pivot, aimed at the target's bounding-box center, with a small 0.25-degree spread.
-
-Each shot plays a custom gunfire sound, emits flame particles, increments the barrel spin animation, applies recoil, and triggers a two-plane muzzle flash.
-
-### Hit Resolution and Warhead
-
-Each round performs an immediate hitscan trace:
-
-1. A block raycast finds the first solid collision surface, ignoring fluids.
-2. Valid living targets are tested against their bounding boxes expanded by 0.4 blocks.
-3. If the nearest hit is an entity, the warhead detonates on it. If not, the round sparks on the block surface or at maximum range.
-4. `corner_tolerance` (default 1.0 block) allows hits on entities pressed flush against walls or corners, where the ray touches the block face slightly before the entity hitbox.
-
-On impact, the warhead applies:
-
-- Direct damage to the struck entity.
-- Splash damage to other valid targets within `blast_radius`, scaled by `blast_ratio` and a linear distance falloff.
-- A small upward and outward knockback impulse when damage is accepted.
-- Optional terrain destruction inside the blast sphere when `destroy_blocks` is enabled (drops are disabled).
-
-If a target rejects `hurt()` and `ignore_invulnerable` is enabled, the mod writes the remaining health directly and kills or discards the entity when its health reaches zero. This prevents horror-mod entities with custom damage immunities from ignoring the turret.
-
-### Visuals and Audio
-
-The block itself occupies a 1x1 footprint with a custom collision shape. Its block entity is drawn by a hand-written renderer at 1.75x scale, producing a silhouette about 1.6 blocks wide and tall. The model includes:
-
-- Octagonal pedestal with eight bolts
-- Stepped radar dome with glass sensor panels, top antenna, and crossbar
-- Six-barrel rotary cannon with barrel shrouds and a gun shield
-- Twin side ammunition drums with three-stage collars and feed elbows
-- Side cooling grates and a yellow-black hazard stripe
-- Crossed two-plane muzzle flash that rotates with the barrel cluster
-
-All surfaces use a single 64x64 texture atlas. The mod does not depend on GeckoLib or any third-party model library.
-
-### Kill Feed
-
-When a round finishes off one or more targets, the turret records their display names. Notifications are grouped by entity name so sustained fire produces one readable summary instead of a wall of chat messages. The summary is sent to players within engage radius plus 32 blocks.
-
-## Configuration
-
-Configuration is stored in `config/phalanx-common.toml`. The file is generated on first launch.
-
-### `[general]`
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `enabled` | `true` | Master switch. When disabled, the turret clears its target and stops firing. |
-| `require_redstone` | `false` | When enabled, the turret only fires while receiving a redstone signal. |
-
-### `[targeting]`
-
-| Option | Default | Range / Notes |
-| --- | --- | --- |
-| `engage_radius` | `128` | 16 to 512 blocks. Spherical engagement envelope. |
-| `target_namespaces` | `["the_wonderland"]` | Entity namespace list treated as hostile. |
-| `extra_blacklist` | `[]` | Full entity IDs or namespace prefixes that are never attacked. Example: `["the_wonderland:wanderer_gift"]`. |
-| `ignore_invulnerable` | `true` | If `hurt()` rejects damage, write health directly and kill the target. |
-| `engage_vanilla_hostiles` | `true` | Also attack vanilla mobs implementing the `Enemy` interface. |
-| `engage_all_non_vanilla` | `true` | Attack every living entity whose namespace is not `minecraft`. |
-| `require_line_of_sight` | `true` | Require a clear block ray before acquiring or holding a target. |
-
-### `[weapon]`
-
-| Option | Default | Range / Notes |
-| --- | --- | --- |
-| `fire_rate_rpm` | `1200` | 60 to 6000 rounds per minute. 1200 is one round per tick. |
-| `damage` | `40.0` | 1.0 to 1000.0 direct hit damage in health points (40 = 20 hearts). |
-| `blast_radius` | `2.5` | 0.0 to 8.0 blocks. Explosive splash radius. |
-| `blast_ratio` | `0.6` | 0.0 to 5.0 multiplier for splash damage before distance falloff. |
-| `destroy_blocks` | `false` | Allow warheads to break terrain. Disabled by default. |
-| `sound_volume` | `0.35` | 0.0 to 2.0 gunfire volume. |
-| `corner_tolerance` | `1.0` | 0.0 to 4.0 blocks of corner hit tolerance against blocking terrain. |
-
-### `[killfeed]`
-
-| Option | Default | Range / Notes |
-| --- | --- | --- |
-| `enabled` | `true` | Post grouped kill summaries to nearby players' chat. |
-| `interval_seconds` | `3` | 0 to 60 seconds between summaries. `0` sends every kill immediately. |
-
-## Building from Source
-
-Build requirements: JDK 17 and an internet connection for the first ForgeGradle dependency download.
-
-```bash
-git clone https://github.com/114514z-hue/auto-cannon.git
-cd auto-cannon
-./gradlew build
-```
-
-On Windows, use `gradlew.bat build`. The first build downloads ForgeGradle, Minecraft 1.20.1, and mappings (several hundred megabytes). The finished mod JAR is written to:
-
-```text
-build/libs/auto-cannon-1.3.1.jar
-```
-
-## Project Structure
-
-```text
-dev.lorenzoellis.phalanx
-├── PhalanxMod                  Mod entry point; registers blocks, items, block entities, sounds, creative tab, and config
-├── config/PhalanxConfig        ForgeConfigSpec definition and all tunable values
-├── registry/
-│   ├── ModBlocks               Registers the Auto Cannon block and its properties
-│   ├── ModItems                Registers the block item
-│   ├── ModBlockEntities        Registers the Auto Cannon block entity type
-│   ├── ModSounds               Registers the custom gunfire sound event
-│   └── ModCreativeTabs         Adds the Auto Cannon creative tab
-├── block/
-│   ├── PhalanxBlock            Block shape, collision, render shape, and server/client ticker binding
-│   └── PhalanxBlockEntity      Target lock, servo aiming, firing loop, kill feed, NBT and network sync
-├── combat/
-│   ├── Targeting               Target predicate, nearest-target search, and line-of-sight checks
-│   ├── Hitscan                 Block and entity ray resolution with corner tolerance
-│   └── Warhead                 Direct damage, splash damage, invulnerability bypass, and terrain destruction
-└── client/
-    ├── PhalanxRenderer         Hand-built 1.75x block entity geometry and animation
-    └── ClientSetup             Registers the block entity renderer
-```
-
-## Known Limitations
-
-- Rounds are hitscan only; there is no physical projectile entity, tracer entity, or interceptable flight phase.
-- Target acquisition only sees loaded entities in loaded chunks; the turret does not force chunks to load.
-- The block entity sends block updates while tracking or firing. Many active turrets in a small area can increase network traffic.
-- `engage_all_non_vanilla` also covers passive modded creatures and modded NPCs. Use `extra_blacklist` or disable the option when compatibility with specific mods is needed.
-- Enabling `destroy_blocks` at 1200 RPM can rapidly destroy terrain and cause significant lag.
-- The mod is built for Minecraft 1.20.1 Forge and has not been verified across every modpack or entity mod; behavior may need adjustment for specific packs.
-
-## License
-
-This project is released under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License](LICENSE) (CC BY-NC-SA 4.0).
-
-You may share and adapt the material for non-commercial purposes, provided you give appropriate credit to **Lorenzo Oliver Ellis** and distribute derivative works under the same license.
+使用 Java 17、Forge 47.4.23、Gradle Wrapper 8.1.1。在源码目录运行 `./gradlew build`（Windows 为 `gradlew.bat build`）。JAR 位于 `build/libs/`。本地离线构建使用已缓存的 Forge 依赖。

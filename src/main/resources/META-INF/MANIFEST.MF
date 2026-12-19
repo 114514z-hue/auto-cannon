@@ -1,0 +1,7 @@
+Manifest-Version: 1.0
+Specification-Title: auto-cannon
+Specification-Vendor: Lorenzo Oliver Ellis
+Specification-Version: 1
+Implementation-Title: auto-cannon
+Implementation-Version: 1.4.0
+Implementation-Vendor: Lorenzo Oliver Ellis

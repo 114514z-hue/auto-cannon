@@ -4,219 +4,313 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.lorenzoellis.phalanx.block.PhalanxBlockEntity;
+import dev.lorenzoellis.phalanx.config.PhalanxConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import java.util.ArrayList;
+import java.util.List;
 
-/**
- * Hand-built geometry, no model library and no GeckoLib.
- *
- * <p>The whole turret is modelled at a nominal 1-block scale and then drawn at {@link #SCALE}, so the
- * silhouette stands about 1.6 blocks tall and 1.6 wide while the block itself stays 1x1 for
- * placement, collision and redstone reasons. Four animated stages: turret yaw, gun elevation,
- * barrel-cluster spin, per-shot recoil, plus a two-plate muzzle flash.
- *
- * @author Lorenzo Oliver Ellis
- */
-public class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEntity> {
+/** Mk 15 Phalanx with a rocking radome assembly. Geometry and panel UVs are baked once. */
+public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEntity> {
+    static final float TIP = 1.535f;
+    private static final RenderType MATERIAL=RenderType.entityCutoutNoCull(new ResourceLocation("phalanx","textures/entity/naval.png"));
+    private static final int ICE=0xf7f9f5, PAINT=0xdce3e5, EDGE=0xacbbc1, SHADE=0x8899a1,
+        SEAL=0x34414a, GUN=0x222c36, BORE=0x090e15, METAL=0x596975, BRASS=0xe9ad39;
+    private record Parts(Mesh base,Mesh hull,Mesh cradle,Mesh rotor) {}
+    private static final Parts NEAR=build(true), FAR=build(false);
+    public PhalanxRenderer(Context context) {}
 
-    private static final ResourceLocation TEXTURE =
-            new ResourceLocation("phalanx", "textures/entity/phalanx.png");
-
-    private static final float SCALE = 1.75F;
-    private static final int FULL_BRIGHT = 0xF000F0;
-    private static final float TEX = 1.0F / 64.0F;
-
-    private static final float[] RADOME = {0.0F, 0.0F, 16.0F, 16.0F};
-    private static final float[] BARREL = {16.0F, 0.0F, 32.0F, 16.0F};
-    private static final float[] STEEL  = {32.0F, 0.0F, 48.0F, 16.0F};
-    private static final float[] DARK   = {48.0F, 0.0F, 64.0F, 16.0F};
-    private static final float[] WARN   = {0.0F, 16.0F, 16.0F, 32.0F};
-    private static final float[] GRATE  = {16.0F, 16.0F, 32.0F, 32.0F};
-    private static final float[] GLASS  = {32.0F, 16.0F, 48.0F, 32.0F};
-
-    private static final float GUN_PIVOT_Y = 0.44F;
-    private static final float GUN_PIVOT_Z = 0.345F;
-    private static final float BARREL_LENGTH = 0.56F;
-
-    public PhalanxRenderer(BlockEntityRendererProvider.Context context) {
+    @Override public void render(PhalanxBlockEntity be,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
+        Vec3 eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double x=eye.x-be.getBlockPos().getX()-.5,y=eye.y-be.getBlockPos().getY()-1,z=eye.z-be.getBlockPos().getZ()-.5;
+        double lod=PhalanxConfig.MODEL_LOD_DISTANCE.get();
+        Parts p=x*x+y*y+z*z<lod*lod?NEAR:FAR;
+        VertexConsumer vc=buffers.getBuffer(MATERIAL);
+        pose.pushPose();
+        pose.translate(.5,0,.5);
+        p.base.draw(pose,vc,light);
+        pose.mulPose(Axis.YP.rotationDegrees(-be.yaw(partial)));
+        p.hull.draw(pose,vc,light);
+        pose.translate(0,1.3,0);
+        pose.mulPose(Axis.XP.rotationDegrees(-be.elevation(partial)));
+        p.cradle.draw(pose,vc,light);
+        pose.mulPose(Axis.ZP.rotationDegrees(be.spin(partial)));
+        p.rotor.draw(pose,vc,light);
+        pose.popPose();
     }
 
-    @Override
-    public void render(PhalanxBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
-                       int packedLight, int packedOverlay) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-
-        float yaw = be.yaw(partialTick);
-        float elev = be.elevation(partialTick);
-        float recoil = be.recoil();
-        float spin = be.spin(partialTick);
-        int l = packedLight;
-        int o = OverlayTexture.NO_OVERLAY;
-
-        pose.pushPose();
-        pose.translate(0.5D, 0.0D, 0.5D);
-        pose.scale(SCALE, SCALE, SCALE);
-
-        // ---- pedestal -------------------------------------------------------
-        octY(pose, vc, 0.0000F, 0.0480F, 0.4600F, DARK, l, o);
-        octY(pose, vc, 0.0480F, 0.1500F, 0.3850F, DARK, l, o);
-        octY(pose, vc, 0.1500F, 0.2350F, 0.3350F, STEEL, l, o);
-        box(pose, vc, 0.3783F, 0.0480F, 0.1456F, 0.4163F, 0.0900F, 0.1836F, STEEL, l, o);
-        box(pose, vc, 0.1456F, 0.0480F, 0.3783F, 0.1836F, 0.0900F, 0.4163F, STEEL, l, o);
-        box(pose, vc, -0.1836F, 0.0480F, 0.3783F, -0.1456F, 0.0900F, 0.4163F, STEEL, l, o);
-        box(pose, vc, -0.4163F, 0.0480F, 0.1456F, -0.3783F, 0.0900F, 0.1836F, STEEL, l, o);
-        box(pose, vc, -0.4163F, 0.0480F, -0.1836F, -0.3783F, 0.0900F, -0.1456F, STEEL, l, o);
-        box(pose, vc, -0.1836F, 0.0480F, -0.4163F, -0.1456F, 0.0900F, -0.3783F, STEEL, l, o);
-        box(pose, vc, 0.1456F, 0.0480F, -0.4163F, 0.1836F, 0.0900F, -0.3783F, STEEL, l, o);
-        box(pose, vc, 0.3783F, 0.0480F, -0.1836F, 0.4163F, 0.0900F, -0.1456F, STEEL, l, o);
-
-        // ---- turret: gun housing, drums, radome -----------------------------
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-
-        octY(pose, vc, 0.2350F, 0.2650F, 0.3200F, DARK, l, o);
-        octY(pose, vc, 0.2650F, 0.5200F, 0.3000F, STEEL, l, o);
-        box(pose, vc, -0.2000F, 0.3300F, 0.2550F, 0.2000F, 0.4700F, 0.3350F, STEEL, l, o);
-        box(pose, vc, 0.1900F, 0.3300F, 0.2580F, 0.2050F, 0.4650F, 0.3300F, GRATE, l, o);
-        box(pose, vc, -0.2050F, 0.3300F, 0.2580F, -0.1900F, 0.4650F, 0.3300F, GRATE, l, o);
-        box(pose, vc, -0.2150F, 0.3000F, 0.3350F, 0.2150F, 0.4900F, 0.3520F, STEEL, l, o);
-        box(pose, vc, -0.2150F, 0.3000F, 0.3530F, 0.2150F, 0.3450F, 0.3680F, WARN, l, o);
-        box(pose, vc, 0.3000F, 0.2800F, -0.1000F, 0.3650F, 0.4700F, 0.1050F, DARK, l, o);
-        box(pose, vc, 0.3650F, 0.2950F, -0.0880F, 0.4100F, 0.4550F, 0.0930F, DARK, l, o);
-        box(pose, vc, 0.4100F, 0.3300F, -0.0600F, 0.4320F, 0.4200F, 0.0650F, DARK, l, o);
-        box(pose, vc, 0.3180F, 0.2750F, -0.1060F, 0.3310F, 0.4750F, 0.1110F, STEEL, l, o);
-        box(pose, vc, 0.3780F, 0.2800F, -0.0950F, 0.3910F, 0.4700F, 0.1000F, STEEL, l, o);
-        box(pose, vc, 0.2580F, 0.3450F, -0.0300F, 0.3050F, 0.4300F, 0.0900F, STEEL, l, o);
-        box(pose, vc, -0.3000F, 0.2800F, -0.1000F, -0.3650F, 0.4700F, 0.1050F, DARK, l, o);
-        box(pose, vc, -0.3650F, 0.2950F, -0.0880F, -0.4100F, 0.4550F, 0.0930F, DARK, l, o);
-        box(pose, vc, -0.4100F, 0.3300F, -0.0600F, -0.4320F, 0.4200F, 0.0650F, DARK, l, o);
-        box(pose, vc, -0.3180F, 0.2750F, -0.1060F, -0.3310F, 0.4750F, 0.1110F, STEEL, l, o);
-        box(pose, vc, -0.3780F, 0.2800F, -0.0950F, -0.3910F, 0.4700F, 0.1000F, STEEL, l, o);
-        box(pose, vc, -0.2580F, 0.3450F, -0.0300F, -0.3050F, 0.4300F, 0.0900F, STEEL, l, o);
-        octY(pose, vc, 0.5200F, 0.5750F, 0.3150F, DARK, l, o);
-        octY(pose, vc, 0.5750F, 0.7000F, 0.2760F, RADOME, l, o);
-        octY(pose, vc, 0.7000F, 0.7900F, 0.2720F, RADOME, l, o);
-        octY(pose, vc, 0.7900F, 0.8450F, 0.2380F, RADOME, l, o);
-        octY(pose, vc, 0.8450F, 0.8800F, 0.1780F, RADOME, l, o);
-        octY(pose, vc, 0.8800F, 0.9000F, 0.1050F, RADOME, l, o);
-        octY(pose, vc, 0.9000F, 0.9140F, 0.0580F, RADOME, l, o);
-        box(pose, vc, -0.1700F, 0.6300F, 0.2720F, 0.1700F, 0.7000F, 0.2820F, GLASS, l, o);
-        box(pose, vc, -0.1700F, 0.6300F, -0.2820F, 0.1700F, 0.7000F, -0.2720F, GLASS, l, o);
-        box(pose, vc, 0.2720F, 0.6300F, -0.1700F, 0.2820F, 0.7000F, 0.1700F, GLASS, l, o);
-        box(pose, vc, -0.2820F, 0.6300F, -0.1700F, -0.2720F, 0.7000F, 0.1700F, GLASS, l, o);
-        box(pose, vc, 0.0220F, 0.9140F, -0.0420F, 0.0440F, 1.0100F, -0.0200F, STEEL, l, o);
-        box(pose, vc, 0.0040F, 0.9680F, -0.0480F, 0.0620F, 0.9800F, -0.0140F, DARK, l, o);
-
-        // ---- gun cluster: elevation + recoil ---------------------------------
-        pose.pushPose();
-        pose.translate(0.0D, GUN_PIVOT_Y, GUN_PIVOT_Z);
-        pose.mulPose(Axis.XP.rotationDegrees(-elev));
-        pose.translate(0.0D, 0.0D, -recoil * 0.07D);
-
-        octZ(pose, vc, 0.0000F, 0.1350F, 0.1050F, STEEL, l, o);
-        octZ(pose, vc, 0.0550F, 0.1400F, 0.1180F, DARK, l, o);
-
-        pose.pushPose();
-        pose.mulPose(Axis.ZP.rotationDegrees(spin));
-        for (int i = 0; i < 6; i++) {
-            pose.pushPose();
-            pose.mulPose(Axis.ZP.rotationDegrees(i * 60.0F));
-            box(pose, vc, -0.021F, 0.049F, 0.0F, 0.021F, 0.091F, BARREL_LENGTH, BARREL, l, o);
-            box(pose, vc, -0.026F, 0.044F, 0.50F, 0.026F, 0.096F, 0.58F, DARK, l, o);
-            pose.popPose();
+    private static Parts build(boolean hi) {
+        Mesh b=new Mesh(), h=new Mesh(), c=new Mesh(), r=new Mesh();
+        int n=hi?24:12;
+        // Deck flange, pedestal and slewing ring.
+        b.tube(1,0,0,0,.063,.64,.64,n,METAL);
+        b.tube(1,0,0,.063,.127,.63,.615,n,EDGE);
+        b.tube(1,0,0,.127,.285,.518,.485,n,PAINT);
+        b.tube(1,0,0,.285,.325,.555,.555,n,SHADE);
+        b.tube(1,0,0,.325,.37,.536,.536,n,SEAL);
+        if(hi)for(int i=0;i<16;i++){
+            double a=i*Math.PI/8;
+            b.tube(1,.567*Math.cos(a),.567*Math.sin(a),.127,.159,.02,.02,6,METAL);
         }
-        pose.popPose();
-
-        if (be.flashing()) {
-            float roll = (float) (be.shots() % 3) * 60.0F;
-            float flame = 0.10F;
-            pose.pushPose();
-            pose.translate(0.0D, 0.0D, 0.58D);
-            pose.mulPose(Axis.ZP.rotationDegrees(roll));
-            box(pose, vc, -flame, -0.018F, -0.02F, flame, 0.018F, 0.06F, WARN, FULL_BRIGHT, o);
-            pose.popPose();
-            pose.pushPose();
-            pose.translate(0.0D, 0.0D, 0.58D);
-            pose.mulPose(Axis.ZP.rotationDegrees(roll + 90.0F));
-            box(pose, vc, -flame, -0.018F, -0.02F, flame, 0.018F, 0.06F, WARN, FULL_BRIGHT, o);
-            pose.popPose();
+        h.tube(1,0,0,.37,.445,.591,.591,n,EDGE);
+        h.box(-.552,.445,-.402,.552,.524,.416,SHADE);
+        h.box(-.41,.524,-.34,.41,.565,.321,METAL);
+        // Exposed drum, feed hub, guide and two bolted sills.
+        h.tube(2,0,.762,-.235,.267,.195,.195,n,SHADE);
+        h.tube(2,0,.762,.267,.304,.184,.162,n,EDGE);
+        h.tube(2,0,.762,.304,.325,.137,.137,n,METAL);
+        h.tube(2,0,.762,.325,.36,.101,.105,n,PAINT);
+        h.tube(2,0,.762,.36,.372,.057,.057,n,SEAL);
+        h.tube(2,0,.762,.372,.388,.031,.031,8,EDGE);
+        h.box(-.329,.565,-.175,-.186,.816,.17,SEAL);
+        h.box(.19,.565,-.17,.354,.747,.189,SEAL);
+        h.box(-.397,.524,-.432,.397,.756,-.337,EDGE);
+        if(hi){
+            h.decal(2,-.433,0,.64,-.51,.192,4);
+            for(int i=0;i<3;i++)h.tube(2,0,.762,-.19+i*.19,-.16+i*.19,.207,.207,16,METAL);
+            for(int i=0;i<6;i++){
+                double a=i*Math.PI/3;
+                h.tube(2,.116*Math.cos(a),.762+.116*Math.sin(a),.325,.338,.011,.011,6,EDGE);
+            }
+            h.strut(-.29,.6,.16,-.202,.65,.32,.025,METAL);
+            h.strut(-.202,.65,.32,-.08,.79,.364,.025,METAL);
+            h.box(.207,.617,.189,.348,.737,.212,EDGE);
+            h.decal(2,.213,.277,.677,.12,.095,5);
         }
-
-        pose.popPose(); // gun cluster
-        pose.popPose(); // turret
-        pose.popPose(); // block
+        // Narrow cast side frames. Everything above the drum clears the moving radome.
+        for(int s:new int[]{-1,1}){
+            double a=.413*s,d=.604*s;
+            h.prism(0,a,d,EDGE,.48,-.419, .48,.43, .64,.43, 1.044,.318, 1.456,.233,
+                1.488,-.21, 1.29,-.34,.844,-.419);
+            h.tube(0,1.3,0,s*.351,a,.148,.148,n,METAL);
+            h.tube(0,1.3,0,d,s*.631,.157,.157,n,SHADE);
+            h.tube(0,1.3,0,s*.631,s*.646,.141,.134,n,PAINT);
+            h.box(s*.442,.622,.321,s*.565,1.017,.361,PAINT);
+            h.box(s*.431,.557,-.441,s*.586,.837,-.415,SHADE);
+            if(!hi) continue;
+            h.decal(0,.647*s,1.30,0,.161,s*.201,3);
+            for(int k=0;k<8;k++){
+                double t=k*Math.PI/4;
+                h.tube(0,1.3+.115*Math.cos(t),.115*Math.sin(t),s*.646,s*.659,.011,.011,6,METAL);
+            }
+            h.box(d,.816,-.256,s*.628,1.112,.246,SHADE);
+            h.decal(0,s*.629,.964,-.005,.292,s*.49,1);
+            h.decal(0,s*.605,.652,-.065,.246,s*.59,4);
+            h.decal(2,-.442,s*.51,.693,-.124,.213,5);
+            h.decal(2,.362,s*.503,.916,.104,.183,5);
+            h.box(s*.425,1.005,.242,s*.579,1.081,.39,METAL);
+            h.box(s*.445,1.027,.39,s*.56,1.059,.42,ICE);
+            for(double z:new double[]{-.186,.157}){
+                h.box(s*.628,.91,z,s*.652,.999,z+.03,EDGE);
+                h.box(s*.63,.941,z-.01,s*.657,.967,z+.04,METAL);
+            }
+            h.strut(s*.623,.535,.289,s*.623,1.02,.258,.015,PAINT);
+            h.strut(s*.623,1.02,.258,s*.623,1.244,.182,.015,PAINT);
+            for(int k=0;k<3;k++) {
+                double x=s*(.392-k*.032);
+                h.strut(x,.586,.313,x,.855,.361,.012,GUN);
+                h.strut(x,.855,.361,s*.303,.96,.272,.012,GUN);
+                h.strut(s*.303,.96,.272,s*.247,.949,.038,.012,GUN);
+            }
+        }
+        // The trunnion, lower radar band, radome and side-mounted director pitch together.
+        c.tube(0,0,0,-.351,.351,.182,.182,n,SEAL);
+        c.prism(0,-.315,.315,EDGE, -.134,-.281, -.134,.192, -.079,.294, .212,.294,
+            .239,.206, .239,-.249, .122,-.331);
+        c.tube(1,0,-.008,.239,.28,.381,.381,n,METAL);
+        c.tube(1,0,-.008,.28,.319,.392,.392,n,EDGE);
+        c.dome(hi?36:16,hi?8:4);
+        c.tube(1,0,-.008,1.137,1.152,.38,.38,n,PAINT);
+        if(hi) {
+            for(int i=0;i<16;i++){
+                double t=i*Math.PI/8;
+                double x=.377*Math.cos(t),z=-.008+.377*Math.sin(t);
+                c.box(x-.011,1.121,z-.011,x+.011,1.167,z+.011,EDGE);
+                c.tube(1,x,z,.319,.339,.012,.012,6,METAL);
+            }
+            c.box(-.142,.432,-.389,.142,.719,-.372,PAINT);
+            c.decal(2,-.39,0,.575,-.258,.262,2);
+            for(int s:new int[]{-1,1}){
+                c.strut(.19*s,.32,-.332,.19*s,1.138,-.332,.008,EDGE);
+                c.box(s*.305,.021,-.124,s*.33,.231,.159,SHADE);
+            }
+        }
+        // Asymmetric electro-optical pod with a visor, dark glass, brackets and cable.
+        c.box(.302,.581,.045,.442,1.082,.213,PAINT);
+        c.box(.442,.618,.073,.481,1.034,.195,SHADE);
+        c.box(.481,.701,.009,.593,.955,.234,EDGE);
+        c.tube(0,.849,.129,.593,.624,.079,.079,12,METAL);
+        c.tube(2,.534,.858,.234,.291,.083,.081,16,ICE);
+        c.tube(2,.534,.858,.291,.301,.063,.063,16,SEAL);
+        c.tube(2,.534,.858,.301,.306,.049,.049,16,0x19455b);
+        c.box(.445,.937,.234,.622,.964,.324,PAINT);
+        c.box(.469,.658,.179,.609,.747,.313,PAINT);
+        c.box(.486,.675,.313,.593,.726,.322,GUN);
+        if(hi){
+            c.decal(2,.307,.534,.858,.067,.067,7);
+            c.decal(2,.323,.543,.70,.072,.033,7);
+            c.strut(.476,1.021,.11,.54,1.006,-.052,.013,METAL);
+            c.strut(.54,1.006,-.052,.54,.875,-.083,.013,METAL);
+            c.strut(.54,.875,-.083,.54,.776,.016,.013,METAL);
+            for(double y:new double[]{.606,1.046}) c.box(.424,y,.036,.461,y+.022,.217,METAL);
+        }
+        // Tapered stabilizer with open X braces. The muzzle projects beyond its end bearing.
+        c.tube(2,0,0,.294,.361,.189,.189,n,METAL);
+        c.tube(2,0,0,.361,.406,.164,.155,n,GUN);
+        c.ring(.392,.436,.212,.212,.099,12,EDGE);
+        c.ring(.932,.999,.141,.134,.083,12,EDGE);
+        c.ring(.999,1.02,.109,.104,.083,12,METAL);
+        for(int i=0;i<4;i++){
+            double a=i*Math.PI/2, x=Math.cos(a)-Math.sin(a),y=Math.sin(a)+Math.cos(a);
+            c.strut(x*.128,y*.128,.43,x*.087,y*.087,.947,.018,PAINT);
+            if(hi) {
+                c.strut(x*.119,y*.119,.431,-y*.088,x*.088,.94,.013,EDGE);
+                c.strut(-y*.119,x*.119,.431,x*.088,y*.088,.94,.013,PAINT);
+            }
+        }
+        if(hi){
+            r.tube(2,0,0,.406,1.456,.023,.023,8,SEAL);
+            for(int i=0;i<6;i++){
+                double a=i*Math.PI/3,x=.047*Math.cos(a),y=.047*Math.sin(a);
+                r.tube(2,x,y,.406,TIP-.062,.017,.017,10,i%2==0?SEAL:GUN);
+                r.tube(2,x,y,TIP-.062,TIP,.021,.021,10,METAL);
+                r.tube(2,x,y,TIP,TIP+.001,.013,.013,10,BORE);
+            }
+            r.tube(2,0,0,1.244,1.269,.071,.071,16,METAL);
+        } else r.tube(2,0,0,.406,TIP,.063,.063,8,GUN);
+        r.tube(2,0,0,TIP-.123,TIP-.062,.079,.079,16,GUN);
+        r.tube(2,0,0,TIP-.112,TIP-.097,.081,.081,16,METAL);
+        return new Parts(b.bake(),h.bake(),c.bake(),r.bake());
     }
 
-    /* -------------------------------------------------------------- helpers */
-
-    private static void octY(PoseStack pose, VertexConsumer vc, float y0, float y1, float radius,
-                             float[] uv, int light, int overlay) {
-        float a = radius * 0.98F;
-        box(pose, vc, -a, y0, -a, a, y1, a, uv, light, overlay);
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(45.0F));
-        float b = a * 0.80F;
-        box(pose, vc, -b, y0, -b, b, y1, b, uv, light, overlay);
-        pose.popPose();
-    }
-
-    private static void octZ(PoseStack pose, VertexConsumer vc, float z0, float z1, float radius,
-                             float[] uv, int light, int overlay) {
-        float a = radius * 0.98F;
-        box(pose, vc, -a, -a, z0, a, a, z1, uv, light, overlay);
-        pose.pushPose();
-        pose.mulPose(Axis.ZP.rotationDegrees(45.0F));
-        float b = a * 0.80F;
-        box(pose, vc, -b, -b, z0, b, b, z1, uv, light, overlay);
-        pose.popPose();
-    }
-
-    private static void box(PoseStack pose, VertexConsumer vc,
-                            float x0, float y0, float z0, float x1, float y1, float z1,
-                            float[] uv, int light, int overlay) {
-        Matrix4f m = pose.last().pose();
-        Matrix3f n = pose.last().normal();
-
-        float u0 = uv[0] * TEX;
-        float v0 = uv[1] * TEX;
-        float u1 = uv[2] * TEX;
-        float v1 = uv[3] * TEX;
-
-        quad(vc, m, n, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0, u0, v1, u1, v0, light, overlay);
-        quad(vc, m, n, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0, u0, v1, u1, v0, light, overlay);
-        quad(vc, m, n, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, u0, v1, u1, v0, light, overlay);
-        quad(vc, m, n, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, u0, v1, u1, v0, light, overlay);
-        quad(vc, m, n, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, u0, v1, u1, v0, light, overlay);
-        quad(vc, m, n, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, u0, v1, u1, v0, light, overlay);
-    }
-
-    private static void quad(VertexConsumer vc, Matrix4f m, Matrix3f n,
-                             float ax, float ay, float az, float bx, float by, float bz,
-                             float cx, float cy, float cz, float dx, float dy, float dz,
-                             float nx, float ny, float nz,
-                             float u0, float v1, float u1, float v0,
-                             int light, int overlay) {
-        vertex(vc, m, n, ax, ay, az, u0, v1, nx, ny, nz, light, overlay);
-        vertex(vc, m, n, bx, by, bz, u1, v1, nx, ny, nz, light, overlay);
-        vertex(vc, m, n, cx, cy, cz, u1, v0, nx, ny, nz, light, overlay);
-        vertex(vc, m, n, dx, dy, dz, u0, v0, nx, ny, nz, light, overlay);
-    }
-
-    private static void vertex(VertexConsumer vc, Matrix4f m, Matrix3f n,
-                               float x, float y, float z, float u, float v,
-                               float nx, float ny, float nz, int light, int overlay) {
-        vc.vertex(m, x, y, z)
-                .color(255, 255, 255, 255)
-                .uv(u, v)
-                .overlayCoords(overlay)
-                .uv2(light)
-                .normal(n, nx, ny, nz)
-                .endVertex();
+    private static final class Mesh {
+        private List<Float> out=new ArrayList<>();
+        private float[] data;
+        Mesh bake(){
+            data=new float[out.size()];
+            for(int i=0;i<data.length;i++) data[i]=out.get(i);
+            out=null;
+            return this;
+        }
+        void draw(PoseStack pose,VertexConsumer vc,int light) {
+            var m=pose.last().pose();
+            var n=pose.last().normal();
+            for(int i=0;i<data.length;i+=11) {
+                vc.vertex(m,data[i],data[i+1],data[i+2]).color(data[i+6],data[i+7],data[i+8],1F)
+                  .uv(data[i+9],data[i+10]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+                  .normal(n,data[i+3],data[i+4],data[i+5]).endVertex();
+            }
+        }
+        void vertex(Vector3f p,Vector3f n,int color,int tile,int u,int v) {
+            out.add(p.x);out.add(p.y);out.add(p.z);out.add(n.x);out.add(n.y);out.add(n.z);
+            out.add(((color>>16)&255)/255F);out.add(((color>>8)&255)/255F);out.add((color&255)/255F);
+            out.add((tile%4+.01f+.98f*u)/4);out.add((tile/4+.01f+.98f*v)/2);
+        }
+        void face(Vector3f a,Vector3f b,Vector3f c,Vector3f d,int color,int tile) {
+            Vector3f normal=new Vector3f(b).sub(a).cross(new Vector3f(c).sub(a)).normalize();
+            vertex(a,normal,color,tile,0,1);vertex(b,normal,color,tile,1,1);
+            vertex(c,normal,color,tile,1,0);vertex(d,normal,color,tile,0,0);
+        }
+        static Vector3f point(int axis,double u,double v,double w) {
+            return switch(axis){
+                case 0 -> new Vector3f((float)w,(float)u,(float)v);
+                case 1 -> new Vector3f((float)v,(float)w,(float)u);
+                default -> new Vector3f((float)u,(float)v,(float)w);
+            };
+        }
+        void decal(int axis,double w,double u,double v,double width,double height,int tile) {
+            double a=u-width/2,b=u+width/2,c=v-height/2,d=v+height/2;
+            if(axis==0 || axis==1) {
+                // UV horizontal runs along v, vertical along u.
+                face(point(axis,a,d,w),point(axis,a,c,w),point(axis,b,c,w),point(axis,b,d,w),0xffffff,tile);
+            } else face(point(axis,a,c,w),point(axis,b,c,w),point(axis,b,d,w),point(axis,a,d,w),0xffffff,tile);
+        }
+        void box(double x,double y,double z,double X,double Y,double Z,int color) {
+            double a=Math.min(x,X),b=Math.max(x,X);
+            prism(2,z,Z,color,a,y,b,y,b,Y,a,Y);
+        }
+        void prism(int axis,double lo,double hi,int color,double... xy) {
+            int n=xy.length/2;
+            double area=0;
+            for(int i=0;i<n;i++){
+                int j=(i+1)%n;
+                area+=xy[2*i]*xy[2*j+1]-xy[2*i+1]*xy[2*j];
+            }
+            Vector3f[] a=new Vector3f[n],b=new Vector3f[n];
+            for(int i=0;i<n;i++){
+                int k=area<0?n-1-i:i;
+                a[k]=point(axis,xy[2*i],xy[2*i+1],Math.min(lo,hi));
+                b[k]=point(axis,xy[2*i],xy[2*i+1],Math.max(lo,hi));
+            }
+            for(int i=0;i<n;i++){
+                int j=(i+1)%n;
+                face(a[i],a[j],b[j],b[i],color,0);
+            }
+            for(int i=1;i<n-1;i+=2) {
+                int j=Math.min(n-1,i+2);
+                face(a[j],a[i+1],a[i],a[0],color,0);
+                face(b[0],b[i],b[i+1],b[j],color,0);
+            }
+        }
+        void tube(int axis,double u,double v,double start,double end,double r,double R,int n,int color){
+            // Vertical tubes take (x,z), whereas cyclic coordinates on the Y axis are (z,x).
+            if(axis==1) cylinder(1,v,u,start,end,r,R,0,n,color);
+            else cylinder(axis,u,v,start,end,r,R,0,n,color);
+        }
+        void ring(double start,double end,double r,double R,double hole,int n,int color){
+            cylinder(2,0,0,start,end,r,R,hole,n,color);
+        }
+        void cylinder(int axis,double u,double v,double start,double end,double r,double R,double hole,int n,int color){
+            if(end<start){cylinder(axis,u,v,end,start,R,r,hole,n,color);return;}
+            for(int i=0;i<n;i++){
+                double a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;
+                double x=Math.cos(a),y=Math.sin(a),X=Math.cos(b),Y=Math.sin(b);
+                var p=point(axis,u+r*x,v+r*y,start); var q=point(axis,u+r*X,v+r*Y,start);
+                var t=point(axis,u+R*x,v+R*y,end); var s=point(axis,u+R*X,v+R*Y,end);
+                face(p,q,s,t,color,0);
+                var e=point(axis,u+hole*x,v+hole*y,start); var f=point(axis,u+hole*X,v+hole*Y,start);
+                var g=point(axis,u+hole*x,v+hole*y,end); var h=point(axis,u+hole*X,v+hole*Y,end);
+                if(hole>0) face(f,e,g,h,SEAL,0);
+                face(q,p,e,f,color,0);face(t,s,h,g,color,0);
+            }
+        }
+        // Continuous normals across longitude and latitude seams, no internal cap polygons.
+        void dome(int sides,int bands) {
+            for(int i=0;i<sides;i++) {
+                double a=2*Math.PI*i/sides,b=2*Math.PI*(i+1)/sides;
+                for(int k=-1;k<bands;k++) {
+                    double bottom=k<0?0:k*Math.PI/(2*bands);
+                    double top=(k+1)*Math.PI/(2*bands);
+                    domePoint(a,bottom,k<0,0,1);
+                    domePoint(a,top,false,0,0);
+                    domePoint(b,top,false,1,0);
+                    domePoint(b,bottom,k<0,1,1);
+                }
+            }
+        }
+        void domePoint(double theta,double lat,boolean foot,int u,int v) {
+            double x=Math.cos(theta)*Math.cos(lat),z=Math.sin(theta)*Math.cos(lat);
+            double h=Math.sin(lat);
+            var p=point(2,.373*x,foot?.319:1.255+.326*h,-.008+.373*z);
+            vertex(p,point(2,x,h*1.144,z).normalize(),0xfdfdf9,0,u,v);
+        }
+        void strut(double x,double y,double z,double X,double Y,double Z,double radius,int color) {
+            var a=point(2,x,y,z);var b=point(2,X,Y,Z);
+            var dir=new Vector3f(b).sub(a).normalize();
+            var u=dir.cross(Math.abs(dir.x)<.9f?new Vector3f(1,0,0):new Vector3f(0,1,0),new Vector3f()).normalize().mul((float)radius);
+            var v=dir.cross(u,new Vector3f());
+            Vector3f[] d={new Vector3f(u).add(v),new Vector3f(v).sub(u),new Vector3f(u).add(v).negate(),new Vector3f(u).sub(v)};
+            for(int i=0;i<4;i++) {
+                var m=d[i];var n=d[(i+1)%4];
+                face(new Vector3f(a).add(m),new Vector3f(a).add(n),new Vector3f(b).add(n),new Vector3f(b).add(m),color,0);
+            }
+        }
     }
 }

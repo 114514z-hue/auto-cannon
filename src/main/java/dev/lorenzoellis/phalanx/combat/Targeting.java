@@ -12,124 +12,121 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.HitResult.Type;
 
-/**
- * Target rules are deliberately blunt: anything whose registry namespace is listed in
- * {@code target_namespaces} is a valid target, and so is any vanilla hostile
- * (an entity implementing {@link Enemy}) when {@code engage_vanilla_hostiles} is on.
- * Players and blacklisted ids are excluded.
- */
 public final class Targeting {
+   private static final int MAX_SIGHT_CHECKS = 10;
+   private static final double MUZZLE_OFFSET = 0.6;
 
-    public static boolean isTarget(LivingEntity entity) {
-        if (entity == null || !entity.isAlive() || entity.isDeadOrDying()) {
+   public static boolean isTarget(LivingEntity var0) {
+      if (var0 == null || !var0.isAlive() || var0.isDeadOrDying()) {
+         return false;
+      } else if (var0 instanceof Player) {
+         return false;
+      } else if (ProtectedEntities.isProtected(var0)) {
+         return false;
+      } else {
+         ResourceLocation var1 = BuiltInRegistries.ENTITY_TYPE.getKey(var0.getType());
+         if (var1 == null) {
             return false;
-        }
-        if (entity instanceof Player) {
-            return false;
-        }
-        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-        if (id == null) {
-            return false;
-        }
-        String full = id.toString();
-        for (String blocked : PhalanxConfig.EXTRA_BLACKLIST.get()) {
-            if (full.equalsIgnoreCase(blocked) || (blocked.endsWith(":") && full.startsWith(blocked))) {
-                return false;
+         } else {
+            String var2 = var1.toString();
+
+            for (Object var4 : (List)PhalanxConfig.EXTRA_BLACKLIST.get()) {
+               String var5 = (String)var4;
+               if (var2.equalsIgnoreCase(var5) || var5.endsWith(":") && var2.startsWith(var5)) {
+                  return false;
+               }
             }
-        }
-        String namespace = id.getNamespace();
-        for (String wanted : PhalanxConfig.NAMESPACES.get()) {
-            if (namespace.equalsIgnoreCase(wanted)) {
-                return true;
+
+            String var7 = var1.getNamespace();
+
+            for (Object var9 : (List)PhalanxConfig.NAMESPACES.get()) {
+               String var6 = (String)var9;
+               if (var7.equalsIgnoreCase(var6)) {
+                  return true;
+               }
             }
-        }
-        if (PhalanxConfig.NON_VANILLA.get() && !"minecraft".equalsIgnoreCase(namespace)) {
-            return true;
-        }
-        return PhalanxConfig.VANILLA_HOSTILES.get() && entity instanceof Enemy;
-    }
 
-    /**
-     * Nearest engageable target. Candidates are walked from closest outward and the first one with a
-     * clear shot wins, so a mob behind a wall never masks a mob standing in the open closer to the rim.
-     */
-    public static LivingEntity findNearest(ServerLevel level, Vec3 origin, double radius) {
-        double r2 = radius * radius;
-        AABB box = AABB.ofSize(origin, radius * 2.0D, radius * 2.0D, radius * 2.0D);
-        List<LivingEntity> candidates =
-                level.getEntitiesOfClass(LivingEntity.class, box, Targeting::isTarget);
-        if (candidates.isEmpty()) {
-            return null;
-        }
-        List<LivingEntity> sorted = new ArrayList<>(candidates.size());
-        for (LivingEntity candidate : candidates) {
-            if (candidate.distanceToSqr(origin) <= r2) {
-                sorted.add(candidate);
+            return PhalanxConfig.NON_VANILLA.get() && !"minecraft".equalsIgnoreCase(var7)
+               ? true
+               : (Boolean)PhalanxConfig.VANILLA_HOSTILES.get() && var0 instanceof Enemy;
+         }
+      }
+   }
+
+   public static LivingEntity findNearest(ServerLevel var0, Vec3 var1, double var2) {
+      double var4 = var2 * var2;
+      AABB var6 = AABB.ofSize(var1, var2 * 2.0, var2 * 2.0, var2 * 2.0);
+      List<LivingEntity> var7 = var0.getEntitiesOfClass(LivingEntity.class, var6, Targeting::isTarget);
+      if (var7.isEmpty()) {
+         return null;
+      } else {
+         ArrayList<LivingEntity> var8 = new ArrayList<>(var7.size());
+
+         for (LivingEntity var10 : var7) {
+            if (var10.distanceToSqr(var1) <= var4) {
+               var8.add(var10);
             }
-        }
-        sorted.sort(Comparator.comparingDouble(e -> e.distanceToSqr(origin)));
+         }
 
-        int checks = 0;
-        for (LivingEntity candidate : sorted) {
-            if (checks++ >= MAX_SIGHT_CHECKS) {
-                break;
+         var8.sort(Comparator.comparingDouble(var1x -> var1x.distanceToSqr(var1)));
+         int var12 = 0;
+
+         for (LivingEntity var11 : var8) {
+            if (var12++ >= 10) {
+               break;
             }
-            if (hasLineOfSight(level, origin, candidate)) {
-                return candidate;
+
+            if (hasLineOfSight(var0, var1, var11)) {
+               return var11;
             }
-        }
-        return null;
-    }
+         }
 
-    /** How many of the closest candidates get a ray test per acquisition pass. */
-    private static final int MAX_SIGHT_CHECKS = 10;
+         return null;
+      }
+   }
 
-    /** Start the ray slightly forward so it does not begin inside the turret's own block shape. */
-    private static final double MUZZLE_OFFSET = 0.6D;
-
-    /**
-     * True when the gun has an unobstructed path to the target. Two probes are used: eye height and
-     * mid-body, so a mob standing in a ditch with only its head showing still counts as visible.
-     */
-    public static boolean hasLineOfSight(ServerLevel level, Vec3 origin, LivingEntity target) {
-        if (!PhalanxConfig.LINE_OF_SIGHT.get()) {
+   public static boolean hasLineOfSight(ServerLevel var0, Vec3 var1, LivingEntity var2) {
+      if (!(Boolean)PhalanxConfig.LINE_OF_SIGHT.get()) {
+         return true;
+      } else if (var2 != null && var2.isAlive()) {
+         Vec3 var3 = var2.getEyePosition();
+         if (var1.distanceToSqr(var3) <= 1.44) {
             return true;
-        }
-        if (target == null || !target.isAlive()) {
-            return false;
-        }
-        Vec3 eye = target.getEyePosition();
-        if (origin.distanceToSqr(eye) <= (MUZZLE_OFFSET + 0.6D) * (MUZZLE_OFFSET + 0.6D)) {
+         } else if (clear(var0, var1, var3)) {
             return true;
-        }
-        if (clear(level, origin, eye)) {
-            return true;
-        }
-        Vec3 body = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
-        return clear(level, origin, body);
-    }
+         } else {
+            Vec3 var4 = var2.position().add(0.0, (double)var2.getBbHeight() * 0.5, 0.0);
+            return clear(var0, var1, var4);
+         }
+      } else {
+         return false;
+      }
+   }
 
-    private static boolean clear(ServerLevel level, Vec3 origin, Vec3 aim) {
-        Vec3 delta = aim.subtract(origin);
-        double length = delta.length();
-        if (length < 1.0E-4D) {
-            return true;
-        }
-        Vec3 from = origin.add(delta.scale(Math.min(MUZZLE_OFFSET / length, 0.8D)));
-        BlockHitResult hit = level.clip(new ClipContext(from, aim,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
-        return hit.getType() == HitResult.Type.MISS;
-    }
+   private static boolean clear(ServerLevel var0, Vec3 var1, Vec3 var2) {
+      Vec3 var3 = var2.subtract(var1);
+      double var4 = var3.length();
+      if (var4 < 1.0E-4) {
+         return true;
+      } else {
+         Vec3 var6 = var1.add(var3.scale(Math.min(0.6 / var4, 0.8)));
+         BlockHitResult var7 = var0.clip(new ClipContext(var6, var2, Block.COLLIDER, Fluid.NONE, null));
+         return var7.getType() == Type.MISS;
+      }
+   }
 
-    public static boolean within(LivingEntity entity, BlockPos pos, double radius) {
-        return entity.distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
-    }
+   public static boolean within(LivingEntity var0, BlockPos var1, double var2) {
+      return var0.distanceToSqr(Vec3.atCenterOf(var1)) <= var2 * var2;
+   }
 
-    private Targeting() {
-    }
+   private Targeting() {
+   }
 }
+

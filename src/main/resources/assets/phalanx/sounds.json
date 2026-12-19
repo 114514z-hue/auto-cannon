@@ -1,9 +1,22 @@
 {
   "block.phalanx.fire": {
-    "category": "neutral",
     "subtitle": "subtitles.phalanx.fire",
-    "sounds": [
-      { "name": "phalanx:block/fire", "stream": false }
-    ]
+    "sounds": [{ "name": "phalanx:block/fire", "stream": false }]
+  },
+  "block.phalanx.rumble": {
+    "subtitle": "subtitles.phalanx.fire",
+    "sounds": [{ "name": "phalanx:block/rumble", "stream": false }]
+  },
+  "block.phalanx.shred": {
+    "sounds": [{ "name": "phalanx:block/shred", "stream": false }]
+  },
+  "block.phalanx.feed": {
+    "sounds": [{ "name": "phalanx:block/feed", "stream": false }]
+  },
+  "block.phalanx.servo": {
+    "sounds": [{ "name": "phalanx:block/servo", "stream": false }]
+  },
+  "block.phalanx.lock": {
+    "sounds": [{ "name": "minecraft:block.note_block.pling", "type": "event" }]
   }
 }
