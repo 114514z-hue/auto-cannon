@@ -1,14 +1,21 @@
-# Auto Cannon 1.4.0 · Minecraft 1.20.1 Forge
+# Auto Cannon 1.4.1 · Minecraft 1.20.1 Forge
 
 原模组 Auto Cannon（Phalanx）由 Lorenzo Oliver Ellis 制作，原版本 1.3.2，原许可 CC BY-NC-SA 4.0。本版重做了外观、客户端特效和开火时序。源码由已安装 JAR 用 Forge 1.20.1 官方映射恢复，因此个别未修改文件具有反编译后的变量命名。保留原注册名 `phalanx`，现有存档中的炮塔可以继续读取。
 
-> Jajaja, I greatly improved this model and its sounds, and surprisingly the performance requirements aren't even that high. Unfortunately, there are a few issues with shaders.
+> We fixed the latest version once again — again, again, again! Shader issues are now fixed, at least in my testing with Photon (and it looks really good overall), and performance has been further optimized.
 
 ## 安装
 
-退出游戏，将旧版 Auto Cannon 移出 mods 文件夹，再放入 auto-cannon-1.4.0.jar。多人游戏的服务端和客户端同步更新。无需 SBW 或其他前置模组。沿用 phalanx-common.toml。模型会伸出方块边缘，安装时请在四周和上方留出旋转空间。
+退出游戏，将旧版 Auto Cannon 移出 mods 文件夹，再放入 auto-cannon-1.4.1.jar。多人游戏的服务端和客户端同步更新。无需 SBW 或其他前置模组。沿用 phalanx-common.toml。模型会伸出方块边缘，安装时请在四周和上方留出旋转空间。
 
-## 改动
+## 1.4.1 更新
+
+- 光晕贴图用透明度控制边缘覆盖，修正 Photon v1.3b 下炮口、曳光和命中处的黑色方块。
+- 模型使用三档细节，近处保留六管和小零件，12 格外简化，默认 48 格外保留主要轮廓。圆柱端面合并重复三角形，渲染时整顶点提交。远处减少烟、火星、弹壳的生成和绘制。
+- 索敌只维护最近十个候选，沿用原来的筛选范围和视线检查上限。
+- 独立测试使用 Forge 47.4.23、Oculus 1.8.0、Embeddium 0.3.31、ImmediatelyFast、Photon v1.3b，分辨率 1280×768，Intel UHD 核显。九座炮同屏开火约 6 秒，旧版平均 16.2 FPS，新版 23.2 FPS。短测只反映该场景，未测完整整合包和独显。
+
+## 既有功能
 
 - 依据[美军奥凯恩号上的 Mk 15 Block 1B 实拍](https://commons.wikimedia.org/wiki/File:Phalanx_CIWS_Mk.15_Block_1B_mounted_on_ahead_of_USS_O%27Kane%28DDG-77%29_left_front_view_at_U.S._Fleet_Activities_Yokosuka_April_30%2C_2018.jpg)与海军录像重新设计白色雷达罩、六管炮组、镂空支架、侧置光电头和下部弹鼓。雷达罩和炮架作为整体俯仰，在两侧支座之间转动。几何与贴图由本项目代码生成，不含其他游戏或模组的模型。
 - 炮塔对准目标中心后，两轴停稳 3 个游戏刻才允许开火。小角度跟踪时炮架保持不动，超出容差或切换目标后重新对准。快速移动目标可能导致更多短暂停火。保留原伤害、射速配置和射线判定起点，长炮管只改变可见炮口。命中点在可见炮口后方时省略反向曳光。

@@ -3,7 +3,7 @@ buildscript {
     dependencies { classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.54' }
 }
 apply plugin: 'net.minecraftforge.gradle'
-version = '1.4.0'
+version = '1.4.1'
 group = 'dev.lorenzoellis.phalanx'
 base { archivesName = 'auto-cannon' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)

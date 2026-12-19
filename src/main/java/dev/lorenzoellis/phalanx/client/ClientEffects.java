@@ -62,6 +62,9 @@ public final class ClientEffects {
         double flight=forward ? Math.max(1.15,length/SPEED) : 0;
         int seed = packet.sequence()*0x9e3779b9 ^ packet.turret().hashCode();
         float noise = unit(seed), roll = unit(seed ^ 0x7f4a7c15)*6.283185F;
+        Vec3 camera=mc.gameRenderer.getMainCamera().getPosition();
+        double range=PhalanxConfig.TRACER_DISTANCE.get(), limit=range*range;
+        double originDist=camera.distanceToSqr(x,y,z);
         if (PhalanxConfig.TRACERS.get() && forward && length > .001) {
             tracers.resize(PhalanxConfig.TRACER_POOL_SIZE.get());
             Slot s = tracers.take(x,y,z,now, flight+.48);
@@ -69,28 +72,35 @@ public final class ClientEffects {
             int every = PhalanxConfig.TRACER_BRIGHT_EVERY.get();
             s.bright = every > 0 && Math.floorMod(packet.sequence(), every) == 0;
         }
-        Slot f = flashes.take(x,y,z,now,1.32);
-        f.dx=ax; f.dy=ay; f.dz=az; f.roll=roll; f.scale=.73F+noise*.58F;
-        if ((packet.flags() & FireVisualPacket.SMOKE) != 0 && PhalanxConfig.MUZZLE_SMOKE.get()) {
-            Slot s = smoke.take(x,y,z,now,15+noise*6);
-            double sign = noise < .5 ? -1 : 1;
-            s.dx=sideX*sign*.035+ax*.010; s.dy=.025+ay*.009; s.dz=sideZ*sign*.035+az*.010;
-            s.roll=roll; s.scale=.17F+noise*.08F;
-        }
-        if ((packet.flags() & FireVisualPacket.CASING) != 0 && PhalanxConfig.SHELL_CASINGS.get()) {
-            Slot s = casings.take(x-ax*1.20+sideX*.22,y-ay*1.20-.12,z-az*1.20+sideZ*.22,now,10+noise*3);
-            s.dx=sideX*.12-ax*.04; s.dy=.10+noise*.035; s.dz=sideZ*.12-az*.04;
-            s.roll=roll; s.scale=.032F;
+        if(originDist<=limit) {
+            Slot f = flashes.take(x,y,z,now,1.65);
+            f.dx=ax; f.dy=ay; f.dz=az; f.roll=roll; f.scale=.73F+noise*.58F;
+            if (originDist<48*48 && (packet.flags() & FireVisualPacket.SMOKE) != 0 && PhalanxConfig.MUZZLE_SMOKE.get()) {
+                Slot s = smoke.take(x,y,z,now,15+noise*6);
+                double sign = noise < .5 ? -1 : 1;
+                s.dx=sideX*sign*.035+ax*.010; s.dy=.025+ay*.009; s.dz=sideZ*sign*.035+az*.010;
+                s.roll=roll; s.scale=.17F+noise*.08F;
+            }
+            if (originDist<32*32 && (packet.flags() & FireVisualPacket.CASING) != 0 && PhalanxConfig.SHELL_CASINGS.get()) {
+                Slot s = casings.take(x-ax*1.20+sideX*.22,y-ay*1.20-.12,z-az*1.20+sideZ*.22,now,10+noise*3);
+                s.dx=sideX*.12-ax*.04; s.dy=.10+noise*.035; s.dz=sideZ*.12-az*.04;
+                s.roll=roll; s.scale=.032F;
+            }
         }
         if ((packet.flags() & FireVisualPacket.IMPACT) != 0 && PhalanxConfig.IMPACT_EFFECTS.get()) {
             double px=x+dx,py=y+dy,pz=z+dz,t=now+flight;
+            double dist=camera.distanceToSqr(px,py,pz);
+            if(dist>limit) return;
             Slot s=impacts.take(px,py,pz,t,2.55);
             s.scale=.46F+noise*.21F; s.roll=roll;
-            Slot cloud=dust.take(px,py,pz,t+.32,8+noise*4);
-            cloud.dx=-ax*.024; cloud.dy=.042; cloud.dz=-az*.024; cloud.roll=roll;
-            cloud.scale=.24F+noise*.14F;
-            if (mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(px,py,pz)<48*48) {
-                for(int k=0;k<6;k++) {
+            if(dist>48*48)return;
+            if(dist<24*24 || (packet.sequence()&1)==0) {
+                Slot cloud=dust.take(px,py,pz,t+.32,8+noise*4);
+                cloud.dx=-ax*.024; cloud.dy=.042; cloud.dz=-az*.024; cloud.roll=roll;
+                cloud.scale=.24F+noise*.14F;
+            }
+            if (dist<32*32) {
+                for(int k=0;k<(dist<16*16?6:3);k++) {
                     int key=seed+k*317;
                     double angle=unit(key+17)*Math.PI*2, v=.09+unit(key+1)*.19;
                     Slot p=sparks.take(px,py,pz,t,3+unit(key+29)*4);
@@ -135,7 +145,7 @@ public final class ClientEffects {
         try {
             RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
             buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            if (PhalanxConfig.TRACERS.get()) for (int i=0;i<tracers.limit;i++) {
+            if (tracers.active(now) && PhalanxConfig.TRACERS.get()) for (int i=0;i<tracers.limit;i++) {
                 Slot s=tracers.slots[i]; double age=now-s.born;
                 if (age < 0 || age >= s.life) continue;
                 double head=Math.min(s.length,age*s.speed);
@@ -144,20 +154,21 @@ public final class ClientEffects {
                 float x=(float)(s.x+s.dx*head-eye.x), y=(float)(s.y+s.dy*head-eye.y), z=(float)(s.z+s.dz*head-eye.z);
                 double ds=x*x+y*y+z*z;
                 if (ds>limit) continue;
-                float w=(s.bright?.057F:.034F)*(float)Math.max(1,Math.sqrt(ds)*.05);
+                float w=(s.bright?.064F:.037F)*(float)Math.max(1,Math.sqrt(ds)*.05);
                 float a=(s.bright?1F:.6F)*(float)Math.min(1,(s.life-age)*2.1);
                 double len=head-tail;
-                streak(buffer,matrix,left,x,y,z,s.dx*len,s.dy*len,s.dz*len,w*2.9F,1,.25F,.035F,a*.44F);
+                if(ds<32*32) streak(buffer,matrix,left,x,y,z,s.dx*len,s.dy*len,s.dz*len,w*2.9F,1,.25F,.035F,a*.44F);
                 streak(buffer,matrix,left,x,y,z,s.dx*len,s.dy*len,s.dz*len,w,1,.59F,.14F,a);
                 streak(buffer,matrix,left,x,y,z,s.dx*len*.73,s.dy*len*.73,s.dz*len*.73,w*.44F,1,.97F,.74F,a);
                 billboard(buffer,matrix,x,y,z,left,up,w*3,w*3,0,1,.65F,.22F,a,0);
             }
             float flashScale=PhalanxConfig.MUZZLE_FLASH_SCALE.get().floatValue();
-            for (int i=0;i<flashes.limit;i++) {
+            if (flashes.active(now)) for (int i=0;i<flashes.limit;i++) {
                 Slot s=flashes.slots[i]; double age=now-s.born;
                 if (age < 0 || age >= s.life) continue;
                 float x=(float)(s.x-eye.x), y=(float)(s.y-eye.y), z=(float)(s.z-eye.z);
-                if (x*x+y*y+z*z > limit) continue;
+                float ds=x*x+y*y+z*z;
+                if (ds > limit) continue;
                 float alpha=(float)(1-age/s.life); alpha=Math.min(1,alpha*1.6F);
                 float size=s.scale*flashScale*(.8F+.2F*alpha);
                 double norm=Math.sqrt(s.dx*s.dx+s.dz*s.dz);
@@ -167,15 +178,15 @@ public final class ClientEffects {
                 double a=rx*c+ux*sn, b=uy*sn, d=rz*c+uz*sn;
                 double a2=-rx*sn+ux*c, b2=uy*c, d2=-rz*sn+uz*c;
                 float fx=(float)(s.dx*.65*size), fy=(float)(s.dy*.65*size), fz=(float)(s.dz*.65*size);
+                if(ds<24*24) billboard(buffer,matrix,x+fx*.43F,y+fy*.43F,z+fz*.43F,left,up,.49F*size,.49F*size,s.roll,1,.53F,.12F,alpha*.46F,0);
                 quad(buffer,matrix,x+fx,y+fy,z+fz,fx,fy,fz,(float)(a*.46*size),(float)(b*.46*size),(float)(d*.46*size),1,1,1,alpha,4);
                 quad(buffer,matrix,x+fx,y+fy,z+fz,fx,fy,fz,(float)(a2*.48*size),(float)(b2*.48*size),(float)(d2*.48*size),1,1,1,alpha,5);
-                for(int j=0;j<4;j++){
+                for(int j=0;j<(ds<16*16?4:2);j++){
                     float t=.15F+j*.235F, w=(.31F-j*.048F)*size;
                     billboard(buffer,matrix,x+fx*t,y+fy*t,z+fz*t,left,up,w,w,s.roll,1,1-.14F*j,.72F-.19F*j,alpha,7);
                 }
-                billboard(buffer,matrix,x+fx*.43F,y+fy*.43F,z+fz*.43F,left,up,.88F*size,.88F*size,s.roll,1,.41F,.065F,alpha*.82F,0);
             }
-            if (PhalanxConfig.IMPACT_EFFECTS.get()) for (int i=0;i<impacts.limit;i++) {
+            if (impacts.active(now) && PhalanxConfig.IMPACT_EFFECTS.get()) for (int i=0;i<impacts.limit;i++) {
                 Slot s=impacts.slots[i]; double age=now-s.born;
                 if (age<0 || age>=s.life) continue;
                 float x=(float)(s.x-eye.x), y=(float)(s.y-eye.y), z=(float)(s.z-eye.z);
@@ -185,7 +196,7 @@ public final class ClientEffects {
                 billboard(buffer,matrix,x,y,z,left,up,size,size,s.roll,1,.39F,.065F,fade,0);
                 billboard(buffer,matrix,x,y,z,left,up,size*.54F,size*.54F,s.roll,1,.84F,.55F,fade*fade,7);
             }
-            for(int i=0;i<sparks.limit;i++){
+            if (sparks.active(now)) for(int i=0;i<sparks.limit;i++){
                 Slot s=sparks.slots[i]; double t=now-s.born;
                 if(t<0||t>=s.life)continue;
                 float x=(float)(s.x+s.dx*t-eye.x),y=(float)(s.y+s.dy*t-.023*t*t-eye.y),z=(float)(s.z+s.dz*t-eye.z);
@@ -195,10 +206,11 @@ public final class ClientEffects {
                 streak(buffer,matrix,left,x,y,z,s.dx*k,(s.dy-.046*t+.023*k)*k,s.dz*k,s.scale,1,.31F+.56F*fade,.13F,fade);
             }
             finish(buffer);
+            if(!smoke.active(now)&&!dust.active(now)&&!casings.active(now))return;
 
             RenderSystem.defaultBlendFunc();
             buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            for(int i=0;i<dust.limit;i++){
+            if (dust.active(now)) for(int i=0;i<dust.limit;i++){
                 Slot s=dust.slots[i]; double t=now-s.born;
                 if(t<0||t>=s.life) continue;
                 float x=(float)(s.x+s.dx*t-eye.x),y=(float)(s.y+s.dy*t-eye.y),z=(float)(s.z+s.dz*t-eye.z);
@@ -206,7 +218,7 @@ public final class ClientEffects {
                 float p=(float)(t/s.life), w=s.scale+.61F*p;
                 billboard(buffer,matrix,x,y,z,left,up,w,w,s.roll+p*.45F,.59F,.54F,.48F,.27F*(1-p),1);
             }
-            if (PhalanxConfig.MUZZLE_SMOKE.get()) for (int i=0;i<smoke.limit;i++) {
+            if (smoke.active(now) && PhalanxConfig.MUZZLE_SMOKE.get()) for (int i=0;i<smoke.limit;i++) {
                 Slot s=smoke.slots[i]; double age=now-s.born;
                 if (age<0 || age>=s.life) continue;
                 float x=(float)(s.x+s.dx*age-eye.x), y=(float)(s.y+s.dy*age-eye.y), z=(float)(s.z+s.dz*age-eye.z);
@@ -214,7 +226,7 @@ public final class ClientEffects {
                 float progress=(float)(age/s.life), size=s.scale+.26F*progress;
                 billboard(buffer,matrix,x,y,z,left,up,size,size,s.roll+progress*.35F,.66F,.65F,.62F,(1-progress)*.25F,1);
             }
-            if (PhalanxConfig.SHELL_CASINGS.get()) for (int i=0;i<casings.limit;i++) {
+            if (casings.active(now) && PhalanxConfig.SHELL_CASINGS.get()) for (int i=0;i<casings.limit;i++) {
                 Slot s=casings.slots[i]; double age=now-s.born;
                 if (age<0 || age>=s.life) continue;
                 float x=(float)(s.x+s.dx*age-eye.x), y=(float)(s.y+s.dy*age-.022*age*age-eye.y), z=(float)(s.z+s.dz*age-eye.z);

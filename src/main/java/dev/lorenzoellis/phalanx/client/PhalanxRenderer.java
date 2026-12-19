@@ -24,14 +24,16 @@ public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEn
     private static final int ICE=0xf7f9f5, PAINT=0xdce3e5, EDGE=0xacbbc1, SHADE=0x8899a1,
         SEAL=0x34414a, GUN=0x222c36, BORE=0x090e15, METAL=0x596975, BRASS=0xe9ad39;
     private record Parts(Mesh base,Mesh hull,Mesh cradle,Mesh rotor) {}
-    private static final Parts NEAR=build(true), FAR=build(false);
+    private static final Parts NEAR=build(2), MID=build(1), FAR=build(0);
     public PhalanxRenderer(Context context) {}
 
     @Override public void render(PhalanxBlockEntity be,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
         Vec3 eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double x=eye.x-be.getBlockPos().getX()-.5,y=eye.y-be.getBlockPos().getY()-1,z=eye.z-be.getBlockPos().getZ()-.5;
         double lod=PhalanxConfig.MODEL_LOD_DISTANCE.get();
-        Parts p=x*x+y*y+z*z<lod*lod?NEAR:FAR;
+        double d2=x*x+y*y+z*z;
+        // Keep the full mesh for close inspection. At range retain the panels and silhouette.
+        Parts p=d2<Math.min(12*12,lod*lod)?NEAR:d2<lod*lod?MID:FAR;
         VertexConsumer vc=buffers.getBuffer(MATERIAL);
         pose.pushPose();
         pose.translate(.5,0,.5);
@@ -46,9 +48,28 @@ public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEn
         pose.popPose();
     }
 
-    private static Parts build(boolean hi) {
+    private static Parts build(int detail) {
+        boolean hi=detail==2, mid=detail==1;
         Mesh b=new Mesh(), h=new Mesh(), c=new Mesh(), r=new Mesh();
-        int n=hi?24:12;
+        int n=hi?24:mid?12:8;
+        if(detail==0) {
+            b.tube(1,0,0,0,.37,.635,.49,10,EDGE);
+            h.tube(1,0,0,.37,.52,.57,.57,10,SHADE);
+            h.tube(2,0,.757,-.21,.318,.196,.196,8,EDGE);
+            for(int side:new int[]{-1,1}){
+                h.prism(0,side*.413,side*.61,EDGE,.48,-.42,.48,.44,1.48,.224,1.48,-.24);
+                h.tube(0,1.3,0,side*.351,side*.413,.126,.126,8,METAL);
+                h.tube(0,1.3,0,side*.61,side*.64,.15,.15,8,PAINT);
+            }
+            c.box(-.351,-.14,-.27,.351,.252,.29,EDGE);
+            c.tube(1,0,-.008,.252,.319,.387,.387,n,METAL);
+            c.dome(12,3);
+            c.box(.32,.59,.052,.583,1.029,.26,PAINT);
+            c.box(.48,.747,.26,.58,.917,.301,SEAL);
+            c.tube(2,0,0,.29,.99,.173,.104,n,METAL);
+            r.tube(2,0,0,.99,TIP,.068,.068,6,GUN);
+            return new Parts(b.bake(),h.bake(),c.bake(),r.bake());
+        }
         // Deck flange, pedestal and slewing ring.
         b.tube(1,0,0,0,.063,.64,.64,n,METAL);
         b.tube(1,0,0,.063,.127,.63,.615,n,EDGE);
@@ -94,7 +115,12 @@ public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEn
             h.tube(0,1.3,0,s*.631,s*.646,.141,.134,n,PAINT);
             h.box(s*.442,.622,.321,s*.565,1.017,.361,PAINT);
             h.box(s*.431,.557,-.441,s*.586,.837,-.415,SHADE);
-            if(!hi) continue;
+            if(mid) {
+                h.decal(0,.647*s,1.30,0,.161,s*.201,3);
+                h.decal(0,s*.606,.964,-.005,.292,s*.49,1);
+                h.decal(0,s*.606,.652,-.065,.246,s*.59,4);
+                continue;
+            }
             h.decal(0,.647*s,1.30,0,.161,s*.201,3);
             for(int k=0;k<8;k++){
                 double t=k*Math.PI/4;
@@ -170,7 +196,7 @@ public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEn
         for(int i=0;i<4;i++){
             double a=i*Math.PI/2, x=Math.cos(a)-Math.sin(a),y=Math.sin(a)+Math.cos(a);
             c.strut(x*.128,y*.128,.43,x*.087,y*.087,.947,.018,PAINT);
-            if(hi) {
+            if(hi || mid) {
                 c.strut(x*.119,y*.119,.431,-y*.088,x*.088,.94,.013,EDGE);
                 c.strut(-y*.119,x*.119,.431,x*.088,y*.088,.94,.013,PAINT);
             }
@@ -184,7 +210,10 @@ public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEn
                 r.tube(2,x,y,TIP,TIP+.001,.013,.013,10,BORE);
             }
             r.tube(2,0,0,1.244,1.269,.071,.071,16,METAL);
-        } else r.tube(2,0,0,.406,TIP,.063,.063,8,GUN);
+        } else {
+            r.tube(2,0,0,.406,TIP,.063,.063,8,GUN);
+            r.tube(2,0,0,1.244,1.269,.071,.071,8,METAL);
+        }
         r.tube(2,0,0,TIP-.123,TIP-.062,.079,.079,16,GUN);
         r.tube(2,0,0,TIP-.112,TIP-.097,.081,.081,16,METAL);
         return new Parts(b.bake(),h.bake(),c.bake(),r.bake());
@@ -203,9 +232,16 @@ public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEn
             var m=pose.last().pose();
             var n=pose.last().normal();
             for(int i=0;i<data.length;i+=11) {
-                vc.vertex(m,data[i],data[i+1],data[i+2]).color(data[i+6],data[i+7],data[i+8],1F)
-                  .uv(data[i+9],data[i+10]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
-                  .normal(n,data[i+3],data[i+4],data[i+5]).endVertex();
+                float x=data[i],y=data[i+1],z=data[i+2],a=data[i+3],b=data[i+4],c=data[i+5];
+                // Submit the complete vertex to the consumer (also supports shader wrappers).
+                vc.vertex(m.m00()*x+m.m10()*y+m.m20()*z+m.m30(),
+                          m.m01()*x+m.m11()*y+m.m21()*z+m.m31(),
+                          m.m02()*x+m.m12()*y+m.m22()*z+m.m32(),
+                          data[i+6],data[i+7],data[i+8],1F,data[i+9],data[i+10],
+                          OverlayTexture.NO_OVERLAY,light,
+                          n.m00()*a+n.m10()*b+n.m20()*c,
+                          n.m01()*a+n.m11()*b+n.m21()*c,
+                          n.m02()*a+n.m12()*b+n.m22()*c);
             }
         }
         void vertex(Vector3f p,Vector3f n,int color,int tile,int u,int v) {
@@ -269,15 +305,27 @@ public final class PhalanxRenderer implements BlockEntityRenderer<PhalanxBlockEn
         }
         void cylinder(int axis,double u,double v,double start,double end,double r,double R,double hole,int n,int color){
             if(end<start){cylinder(axis,u,v,end,start,R,r,hole,n,color);return;}
+            // Pair adjacent triangles of each solid end cap into a convex quad.
+            // The former fan spent a full quad per segment with a degenerate triangle.
+            if(hole==0) {
+                for(int i=1;i<n-1;i+=2){
+                    double a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,c=Math.min(i+2,n-1)*2*Math.PI/n;
+                    face(point(axis,u+r,v,start),point(axis,u+r*Math.cos(c),v+r*Math.sin(c),start),
+                         point(axis,u+r*Math.cos(b),v+r*Math.sin(b),start),point(axis,u+r*Math.cos(a),v+r*Math.sin(a),start),color,0);
+                    face(point(axis,u+R,v,end),point(axis,u+R*Math.cos(a),v+R*Math.sin(a),end),
+                         point(axis,u+R*Math.cos(b),v+R*Math.sin(b),end),point(axis,u+R*Math.cos(c),v+R*Math.sin(c),end),color,0);
+                }
+            }
             for(int i=0;i<n;i++){
                 double a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;
                 double x=Math.cos(a),y=Math.sin(a),X=Math.cos(b),Y=Math.sin(b);
                 var p=point(axis,u+r*x,v+r*y,start); var q=point(axis,u+r*X,v+r*Y,start);
                 var t=point(axis,u+R*x,v+R*y,end); var s=point(axis,u+R*X,v+R*Y,end);
                 face(p,q,s,t,color,0);
+                if(hole==0)continue;
                 var e=point(axis,u+hole*x,v+hole*y,start); var f=point(axis,u+hole*X,v+hole*Y,start);
                 var g=point(axis,u+hole*x,v+hole*y,end); var h=point(axis,u+hole*X,v+hole*Y,end);
-                if(hole>0) face(f,e,g,h,SEAL,0);
+                face(f,e,g,h,SEAL,0);
                 face(q,p,e,f,color,0);face(t,s,h,g,color,0);
             }
         }

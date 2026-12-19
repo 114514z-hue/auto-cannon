@@ -1,8 +1,6 @@
 package dev.lorenzoellis.phalanx.combat;
 
 import dev.lorenzoellis.phalanx.config.PhalanxConfig;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,10 +33,9 @@ public final class Targeting {
          if (var1 == null) {
             return false;
          } else {
-            String var2 = var1.toString();
-
-            for (Object var4 : (List)PhalanxConfig.EXTRA_BLACKLIST.get()) {
-               String var5 = (String)var4;
+            List<? extends String> excluded = PhalanxConfig.EXTRA_BLACKLIST.get();
+            String var2 = excluded.isEmpty() ? "" : var1.toString();
+            for (String var5 : excluded) {
                if (var2.equalsIgnoreCase(var5) || var5.endsWith(":") && var2.startsWith(var5)) {
                   return false;
                }
@@ -60,36 +57,37 @@ public final class Targeting {
       }
    }
 
-   public static LivingEntity findNearest(ServerLevel var0, Vec3 var1, double var2) {
-      double var4 = var2 * var2;
-      AABB var6 = AABB.ofSize(var1, var2 * 2.0, var2 * 2.0, var2 * 2.0);
-      List<LivingEntity> var7 = var0.getEntitiesOfClass(LivingEntity.class, var6, Targeting::isTarget);
-      if (var7.isEmpty()) {
-         return null;
-      } else {
-         ArrayList<LivingEntity> var8 = new ArrayList<>(var7.size());
-
-         for (LivingEntity var10 : var7) {
-            if (var10.distanceToSqr(var1) <= var4) {
-               var8.add(var10);
-            }
-         }
-
-         var8.sort(Comparator.comparingDouble(var1x -> var1x.distanceToSqr(var1)));
-         int var12 = 0;
-
-         for (LivingEntity var11 : var8) {
-            if (var12++ >= 10) {
-               break;
-            }
-
-            if (hasLineOfSight(var0, var1, var11)) {
-               return var11;
-            }
-         }
-
-         return null;
+   public static LivingEntity findNearest(ServerLevel level, Vec3 center, double radius) {
+      double maxSq = radius * radius;
+      AABB area = AABB.ofSize(center, radius*2, radius*2, radius*2);
+      List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, area,
+         mob -> mob.distanceToSqr(center) <= maxSq && isTarget(mob));
+      // Only the nearest ten can receive a visibility test. Keep equal distances
+      // in query order and avoid sorting the complete list in crowded worlds.
+      if (targets.isEmpty()) return null;
+      if (targets.size()==1) {
+         LivingEntity only = targets.get(0);
+         return hasLineOfSight(level, center, only) ? only : null;
       }
+      int cap = Math.min(targets.size(), MAX_SIGHT_CHECKS), size=0;
+      LivingEntity[] nearest = new LivingEntity[cap];
+      double[] distances = new double[cap];
+      for (LivingEntity target : targets) {
+         double d=target.distanceToSqr(center);
+         if (size==cap && d>=distances[cap-1]) continue;
+         int i=Math.min(size,cap-1);
+         while(i>0 && distances[i-1]>d) {
+            nearest[i]=nearest[i-1];
+            distances[i]=distances[i-1];
+            --i;
+         }
+         distances[i]=d;
+         nearest[i]=target;
+         if(size<cap) size++;
+      }
+      for (int i=0;i<size;i++)
+         if (hasLineOfSight(level,center,nearest[i])) return nearest[i];
+      return null;
    }
 
    public static boolean hasLineOfSight(ServerLevel var0, Vec3 var1, LivingEntity var2) {
@@ -129,4 +127,3 @@ public final class Targeting {
    private Targeting() {
    }
 }
-

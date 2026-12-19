@@ -85,13 +85,13 @@ public class Atlas {
                 double alpha=0;int rgb=0xffffff;
                 switch(t){
                     case 0 -> {
-                        // Encode intensity in RGB to avoid a hard edge at vanilla alpha cutoff.
-                        rgb=clamp(pow(max(0,1-d),3.4)*255)*0x010101;
-                        alpha=1;
+                        // Shader packs may override the additive blend. Transparent pixels
+                        // must have zero coverage even with ordinary alpha composition.
+                        alpha=pow(max(0,1-d),3.4);
                     }
                     case 1 -> alpha=min(1,max(0,.91-d+f*.44))*min(1,(1-d)*6);
                     case 2 -> {alpha=abs(a)<.69&&abs(b)<.94?1:0;rgb=abs(b)>.76?0x895628:a<-.32?0xb27d43:a<.12?0xffe795:0xd69b47;}
-                    case 3 -> alpha=pow(x,.74)*exp(-b*b*(14-10*x))*min(1,16*(1-x));
+                    case 3 -> alpha=pow(x,.74)*exp(-b*b*(14-10*x))*min(1,16*(1-x))*min(1,5*(1-abs(b)));
                     case 4,5 -> {
                         double z=t==4?f:noise(-a,b+.7);
                         double width=.115+.48*sin(pow(x,.7)*PI);
@@ -102,6 +102,7 @@ public class Atlas {
                     case 6 -> alpha=max(0,1-abs(b)*2)*min(1,x*6)*min(1,(1-x)*12);
                     case 7 -> alpha=max(0,1-d*1.4+f*.3);
                 }
+                if(i<2||j<2||i>=n-2||j>=n-2) alpha=0;
                 fx.setRGB(u+i,v+j,clamp(255*alpha)<<24|rgb);
             }
         }
